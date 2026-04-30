@@ -1,0 +1,84 @@
+Postman Setup Guide - School Management System API
+================================================
+
+API Base URL: http://localhost:5000
+
+==================================================================
+ENDPOINT 1: Register (No Auth Required)
+==================================================================
+URL:         http://localhost:5000/api/auth/register
+Method:      POST
+Headers:     Content-Type: application/json
+Body (raw):  {
+              "name": "Admin User",
+              "email": "admin@school.com",
+              "password": "123456",
+              "role": "admin"
+            }
+
+Expected Response (201):
+{
+  "success": true,
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "user": {
+    "id": "...",
+    "name": "Admin User",
+    "email": "admin@school.com",
+    "role": "admin"
+  }
+}
+
+==================================================================
+ENDPOINT 2: Login (No Auth Required)
+==================================================================
+URL:         http://localhost:5000/api/auth/login
+Method:      POST
+Headers:     Content-Type: application/json
+Body (raw):  {
+              "email": "admin@school.com",
+              "password": "123456"
+            }
+
+Expected Response (200):
+{
+  "success": true,
+  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "user": {...}
+}
+
+==================================================================
+ENDPOINT 3: Get Classes (Auth Required)
+==================================================================
+URL:         http://localhost:5000/api/classes
+Method:      GET
+Headers:     Content-Type: application/json
+             Authorization: Bearer YOUR_TOKEN_HERE
+
+Expected Response (200):
+{
+  "success": true,
+  "count": 1,
+  "data": [...]
+}
+
+==================================================================
+ENDPOINT 4: Health Check (No Auth Required)
+==================================================================
+URL:         http://localhost:5000/api/health
+Method:      GET
+
+Expected Response (200):
+{
+  "success": true,
+  "message": "API is running",
+  "timestamp": "2026-04-30T..."
+}
+
+==================================================================
+IMPORTANT NOTES:
+==================================================================
+1. Make sure "Body" is set to "raw" and select "JSON" from the dropdown
+2. Do NOT add backslashes in the JSON body
+3. The URL must be exactly: http://localhost:5000/api/auth/register
+4. Don't add trailing slashes
+5. Check Content-Type header is set to application/json
