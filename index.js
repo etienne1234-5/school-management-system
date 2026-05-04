@@ -6,6 +6,7 @@ const errorHandler = require('./middleware/errorHandler');
 
 // Route files
 const authRoutes = require('./routes/auth');
+const adminRoutes = require('./routes/admins');
 const studentRoutes = require('./routes/students');
 const teacherRoutes = require('./routes/teachers');
 const classRoutes = require('./routes/classes');
@@ -28,6 +29,7 @@ app.use(cors());
 
 // Mount routers
 app.use('/api/auth', authRoutes);
+app.use('/api/admins', adminRoutes);
 app.use('/api/students', studentRoutes);
 app.use('/api/teachers', teacherRoutes);
 app.use('/api/classes', classRoutes);

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - School Management</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg">
+        <div class="container-fluid">
+            <a class="navbar-brand text-white fw-bold fs-4" href="#">
+                <i class="fas fa-school me-2"></i>School Management
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="students.html"><i class="fas fa-users me-1"></i>Students</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="teachers.html"><i class="fas fa-chalkboard-teacher me-1"></i>Teachers</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="classes.html"><i class="fas fa-graduation-cap me-1"></i>Classes</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="subjects.html"><i class="fas fa-book me-1"></i>Subjects</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="attendance.html"><i class="fas fa-calendar-check me-1"></i>Attendance</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
+                            <i class="fas fa-user me-1"></i><span id="navUserName"></span>
+                        </a>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container mt-4">
+        <div class="row">
+            <div class="col-12">
+                <h2 class="mb-4">Welcome to Dashboard, <span id="dashUserName"></span>!</h2>
+                <div class="row g-4">
+                    <div class="col-md-3">
+                        <div class="card text-center h-100">
+                            <div class="card-body">
+                                <i class="fas fa-users fa-3x text-primary mb-3"></i>
+                                <h3 id="studentsCount">-</h3>
+                                <p class="card-text">Total Students</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center h-100">
+                            <div class="card-body">
+                                <i class="fas fa-chalkboard-teacher fa-3x text-success mb-3"></i>
+                                <h3 id="teachersCount">-</h3>
+                                <p class="card-text">Total Teachers</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center h-100">
+                            <div class="card-body">
+                                <i class="fas fa-graduation-cap fa-3x text-info mb-3"></i>
+                                <h3 id="classesCount">-</h3>
+                                <p class="card-text">Total Classes</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card text-center h-100">
+                            <div class="card-body">
+                                <i class="fas fa-calendar-check fa-3x text-warning mb-3"></i>
+                                <h3 id="todayAttendance">-</h3>
+                                <p class="card-text">Today's Attendance</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="script.js"></script>
+    <script>
+        // Load dashboard data on page load
+        document.addEventListener('DOMContentLoaded', loadDashboard);
+        
+        async function loadDashboard() {
+            if (!token || !user) {
+                window.location.href = 'index.html';
+                return;
+            }
+            document.getElementById('navUserName').textContent = user.name;
+            document.getElementById('dashUserName').textContent = user.name;
+            
+            // Load counts (admin only for simplicity)
+            try {
+                const students = await apiRequest('/students');
+                document.getElementById('studentsCount').textContent = students.students?.length || 0;
+                
+                const teachers = await apiRequest('/teachers');
+                document.getElementById('teachersCount').textContent = teachers.teachers?.length || 0;
+                
+                const classes = await apiRequest('/classes');
+                document.getElementById('classesCount').textContent = classes.classes?.length || 0;
+                
+                // Today's attendance summary
+                const today = new Date().toISOString().split('T')[0];
+                const attendance = await apiRequest(`/attendance?date=${today}`);
+                document.getElementById('todayAttendance').textContent = attendance.attendance?.length || 0;
+            } catch (err) {
+                console.error('Dashboard load error:', err);
+            }
+        }
+    </script>
+</body>
+</html>
