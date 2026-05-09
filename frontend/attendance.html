@@ -1,150 +1,186 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Attendance - School Management</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Attendance — SchoolMS</title>
+  <script src="shared.js"></script>
+  <style id="pageStyle"></style>
 </head>
 <body>
-    <nav class="navbar navbar-expand-lg">
-        <!-- Same navbar -->
-        <div class="container-fluid">
-            <a class="navbar-brand text-white fw-bold fs-4" href="dashboard.html">
-                <i class="fas fa-school me-2"></i>School Management
-            </a>
-            <!-- ... navbar content ... -->
-        </div>
-    </nav>
+<div id="toastContainer"></div>
 
-    <div class="container mt-4">
-        <div class="row g-4 mb-4">
-            <div class="col-md-3">
-                <select class="form-select" id="attendanceClass">
-                    <option value="">Select Class</option>
-                </select>
-            </div>
-            <div class="col-md-2">
-                <input type="date" class="form-control" id="attendanceDate" value="">
-            </div>
-            <div class="col-md-2">
-                <button class="btn btn-primary w-100" onclick="loadAttendance()">
-                    <i class="fas fa-search"></i> Load
-                </button>
-            </div>
-            <div class="col-md-3">
-                <button class="btn btn-success w-100" onclick="markBulkAttendance()">
-                    <i class="fas fa-check"></i> Mark Attendance
-                </button>
-            </div>
-        </div>
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title">Mark Attendance</div>
 
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead class="table-dark">
-                    <tr>
-                        <th>Student</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="attendanceTableBody"></tbody>
-            </table>
-        </div>
+    <label>Student *</label>
+    <select id="fStudent"><option value="">— Select student —</option></select>
+
+    <label>Class *</label>
+    <select id="fClass"><option value="">— Select class —</option></select>
+
+    <label>Date *</label>
+    <input type="date" id="fDate" />
+
+    <label>Status *</label>
+    <select id="fStatus">
+      <option value="present">Present</option>
+      <option value="absent">Absent</option>
+      <option value="late">Late</option>
+    </select>
+
+    <div class="form-error" id="formError"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="saveBtn" onclick="saveAttendance()">Save</button>
     </div>
+  </div>
+</div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="script.js"></script>
-    <script>
-        let attendanceData = [];
-        let classStudents = [];
+<script>
+document.getElementById('pageStyle').textContent = SHARED_STYLES;
+if (!guardAuth()) throw new Error();
 
-        document.addEventListener('DOMContentLoaded', initAttendance);
+document.body.insertAdjacentHTML('afterbegin', renderNav('attendance'));
+document.body.insertAdjacentHTML('beforeend', `
+  <div class="main">
+    <div class="page-header">
+      <div class="page-title">✅ Attendance</div>
+      <button class="btn btn-primary" onclick="openModal()">+ Mark Attendance</button>
+    </div>
+    <div class="search-bar">
+      <label style="margin:0;color:var(--muted);font-size:13px;white-space:nowrap">Filter by date:</label>
+      <input type="date" id="filterDate" onchange="loadAttendance()" style="width:180px" />
+      <select id="filterClass" onchange="loadAttendance()" style="width:200px">
+        <option value="">All classes</option>
+      </select>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Student</th><th>Class</th><th>Date</th><th>Status</th><th>Marked By</th></tr>
+        </thead>
+        <tbody id="tbody">
+          <tr class="empty-row"><td colspan="6">Select a date to view attendance.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+`);
 
-        async function initAttendance() {
-            if (!token || !user) window.location.href = 'index.html';
-            await loadClassesForAttendance();
-            document.getElementById('attendanceDate').valueAsDate = new Date();
-        }
+// Set today as default filter
+document.getElementById('filterDate').value = new Date().toISOString().split('T')[0];
+document.getElementById('fDate').value = new Date().toISOString().split('T')[0];
 
-        async function loadClassesForAttendance() {
-            const select = document.getElementById('attendanceClass');
-            try {
-                const data = await apiRequest('/classes');
-                data.classes.forEach(cls => {
-                    select.innerHTML += `<option value="${cls._id}">${cls.name}</option>`;
-                });
-            } catch {}
-        }
+async function loadDropdowns() {
+  try {
+    const [sr, cr] = await Promise.all([api('/students'), api('/classes')]);
+    const students = sr.data || [];
+    const classes  = cr.data || cr.classes || [];
 
-        async function loadAttendance() {
-            const classId = document.getElementById('attendanceClass').value;
-            const date = document.getElementById('attendanceDate').value;
-            if (!classId || !date) return;
+    const sSel = document.getElementById('fStudent');
+    students.forEach(s => {
+      const o = document.createElement('option');
+      o.value = s._id; o.textContent = s.userId?.name || s._id;
+      sSel.appendChild(o);
+    });
 
-            try {
-                // Load students in class and their attendance
-                const studentsRes = await apiRequest(`/students?classId=${classId}`);
-                classStudents = studentsRes.students || [];
-                
-                const attRes = await apiRequest(`/attendance?classId=${classId}&date=${date}`);
-                attendanceData = attRes.attendance || [];
+    ['fClass','filterClass'].forEach(id => {
+      const sel = document.getElementById(id);
+      classes.forEach(c => {
+        const o = document.createElement('option');
+        o.value = c._id; o.textContent = c.name;
+        sel.appendChild(o);
+      });
+    });
+  } catch(e) {}
+}
 
-                renderAttendance();
-            } catch {}
-        }
+async function loadAttendance() {
+  const date    = document.getElementById('filterDate').value;
+  const classId = document.getElementById('filterClass').value;
+  const tbody   = document.getElementById('tbody');
+  if (!date) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="6">Select a date above.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = '<tr class="empty-row"><td colspan="6">Loading…</td></tr>';
+  try {
+    let url = `/attendance?date=${date}`;
+    if (classId) url += `&classId=${classId}`;
+    const res = await api(url);
+    const records = res.data || res.attendance || [];
+    if (!records.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="6">No attendance records for this date.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = records.map((r, i) => {
+      const student  = r.studentId?.userId?.name || '—';
+      const cls      = r.classId?.name            || '—';
+      const date_str = r.date ? new Date(r.date).toLocaleDateString() : '—';
+      const teacher  = r.markedBy?.userId?.name   || '—';
+      return `
+        <tr>
+          <td style="color:var(--muted)">${i+1}</td>
+          <td><strong>${student}</strong></td>
+          <td>${cls}</td>
+          <td>${date_str}</td>
+          <td><span class="badge badge-${r.status}">${r.status}</span></td>
+          <td>${teacher}</td>
+        </tr>`;
+    }).join('');
+  } catch(e) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="6" style="color:var(--danger)">Error: ${e.message}</td></tr>`;
+    toast(e.message, 'error');
+  }
+}
 
-        function renderAttendance() {
-            const tbody = document.getElementById('attendanceTableBody');
-            const today = document.getElementById('attendanceDate').value;
-            tbody.innerHTML = classStudents.map(student => {
-                const att = attendanceData.find(a => a.studentId._id === student._id && 
-                    new Date(a.date).toISOString().split('T')[0] === today);
-                const status = att?.status || 'absent';
-                return `
-                    <tr>
-                        <td>${student.userId.name}</td>
-                        <td>
-                            <select class="form-select form-select-sm status-select" data-student="${student._id}">
-                                <option value="present" ${status === 'present' ? 'selected' : ''}>Present</option>
-                                <option value="absent" ${status === 'absent' ? 'selected' : ''}>Absent</option>
-                                <option value="late" ${status === 'late' ? 'selected' : ''}>Late</option>
-                            </select>
-                        </td>
-                        <td>
-                            <button class="btn btn-sm btn-success" onclick="saveAttendance('${student._id}')">
-                                <i class="fas fa-save"></i>
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        }
+function openModal() {
+  document.getElementById('formError').style.display = 'none';
+  document.getElementById('modalOverlay').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+}
 
-        async function markBulkAttendance() {
-            const date = document.getElementById('attendanceDate').value;
-            const classId = document.getElementById('attendanceClass').value;
-            const records = Array.from(document.querySelectorAll('.status-select')).map(sel => ({
-                studentId: sel.dataset.student,
-                status: sel.value
-            }));
+async function saveAttendance() {
+  document.getElementById('formError').style.display = 'none';
+  const studentId = document.getElementById('fStudent').value;
+  const classId   = document.getElementById('fClass').value;
+  const date      = document.getElementById('fDate').value;
+  const status    = document.getElementById('fStatus').value;
 
-            try {
-                await apiRequest('/attendance/bulk', {
-                    method: 'POST',
-                    body: JSON.stringify({ classId, date, records })
-                });
-                showAlert('Attendance marked successfully!', 'success');
-            } catch (err) {
-                console.error(err);
-            }
-        }
+  if (!studentId) return showFormError('Select a student.');
+  if (!classId)   return showFormError('Select a class.');
+  if (!date)      return showFormError('Select a date.');
 
-        async function saveAttendance(studentId) {
-            // Single attendance mark
-        }
-    </script>
+  const btn = document.getElementById('saveBtn');
+  btn.textContent = 'Saving…'; btn.disabled = true;
+  try {
+    await api('/attendance', {
+      method: 'POST',
+      body: JSON.stringify({ studentId, classId, date: new Date(date).toISOString(), status })
+    });
+    toast('Attendance marked!');
+    closeModal();
+    loadAttendance();
+  } catch(e) {
+    showFormError(e.message);
+    toast(e.message, 'error');
+  } finally {
+    btn.textContent = 'Save'; btn.disabled = false;
+  }
+}
+
+function showFormError(msg) {
+  const el = document.getElementById('formError');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+loadDropdowns();
+loadAttendance();
+</script>
 </body>
 </html>

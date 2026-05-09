@@ -1,177 +1,229 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Teachers - School Management</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teachers — SchoolMS</title>
+  <script src="shared.js"></script>
+  <style id="pageStyle"></style>
 </head>
 <body>
-    <!-- Navbar (same as above) -->
-    <nav class="navbar navbar-expand-lg">
-        <!-- Identical navbar code as students.html -->
-        <div class="container-fluid">
-            <a class="navbar-brand text-white fw-bold fs-4" href="dashboard.html">
-                <i class="fas fa-school me-2"></i>School Management
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="students.html"><i class="fas fa-users me-1"></i>Students</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link active" href="teachers.html"><i class="fas fa-chalkboard-teacher me-1"></i>Teachers</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="classes.html"><i class="fas fa-graduation-cap me-1"></i>Classes</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="subjects.html"><i class="fas fa-book me-1"></i>Subjects</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="attendance.html"><i class="fas fa-calendar-check me-1"></i>Attendance</a>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                            <i class="fas fa-user me-1"></i><span id="navUserNameT"></span>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
-                        </ul>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
+<div id="toastContainer"></div>
 
-    <div class="container mt-4">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="fas fa-chalkboard-teacher text-success me-2"></i>Teachers Management</h2>
-            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#teacherModal">
-                <i class="fas fa-plus me-1"></i>Add Teacher
-            </button>
-        </div>
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title" id="modalTitle">Add Teacher</div>
 
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead class="table-dark">
-                    <tr>
-                        <th>ID</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Subjects</th>
-                        <th>Class</th>
-                        <th>Status</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="teachersTableBody"></tbody>
-            </table>
-        </div>
+    <label>Full Name *</label>
+    <input type="text" id="fName" placeholder="e.g. Mrs. Smith" />
+
+    <label>Email *</label>
+    <input type="email" id="fEmail" placeholder="smith@school.com" />
+
+    <label>Password *</label>
+    <input type="password" id="fPassword" placeholder="Min 6 characters" />
+
+    <label>Subjects <span style="font-size:11px;text-transform:none;font-weight:400">(comma-separated)</span></label>
+    <input type="text" id="fSubjects" placeholder="e.g. Math, English, Science" />
+
+    <label>Assign to Class</label>
+    <select id="fClass">
+      <option value="">— No class —</option>
+    </select>
+
+    <div class="form-error" id="formError"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="saveBtn" onclick="saveTeacher()">Save Teacher</button>
     </div>
+  </div>
+</div>
 
-    <!-- Teacher Modal (similar structure to student modal) -->
-    <div class="modal fade" id="teacherModal">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="teacherModalTitle">Add Teacher</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <form id="teacherForm">
-                        <input type="hidden" id="editTeacherId">
-                        <div class="mb-3">
-                            <label class="form-label">Name</label>
-                            <input type="text" class="form-control" id="teacherName">
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Email</label>
-                            <input type="email" class="form-control" id="teacherEmail">
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Password</label>
-                            <input type="password" class="form-control" id="teacherPassword">
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Subjects (comma separated)</label>
-                            <input type="text" class="form-control" id="teacherSubjects" placeholder="Math, Science">
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Class</label>
-                            <select class="form-select" id="teacherClass">
-                                <option value="">No Class</option>
-                            </select>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Status</label>
-                            <select class="form-select" id="teacherStatus">
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
-                        </div>
-                    </form>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-success" onclick="saveTeacher()">Save Teacher</button>
-                </div>
-            </div>
-        </div>
+<script>
+document.getElementById('pageStyle').textContent = SHARED_STYLES;
+if (!guardAuth()) throw new Error();
+
+document.body.insertAdjacentHTML('afterbegin', renderNav('teachers'));
+document.body.insertAdjacentHTML('beforeend', `
+  <div class="main">
+    <div class="page-header">
+      <div class="page-title">👨‍🏫 Teachers</div>
+      <button class="btn btn-primary" onclick="openAddModal()">+ Add Teacher</button>
     </div>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Search by name…" oninput="handleSearch()" />
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Name</th><th>Email</th><th>Subjects</th><th>Class</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody id="tbody">
+          <tr class="empty-row"><td colspan="7">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+`);
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="script.js"></script>
-    <script>
-        let teachers = [];
-        let classes = [];
+let allTeachers = [];
+let editingId = null;
 
-        document.addEventListener('DOMContentLoaded', async () => {
-            if (!token || !user) window.location.href = 'index.html';
-            document.getElementById('navUserNameT').textContent = user.name;
-            await loadClasses();
-            await loadTeachers();
-        });
+async function loadClassOptions() {
+  try {
+    const res = await api('/classes');
+    const classes = res.data || res.classes || [];
+    const sel = document.getElementById('fClass');
+    classes.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c._id; opt.textContent = c.name;
+      sel.appendChild(opt);
+    });
+  } catch(e) {}
+}
 
-        // Similar functions as students: loadTeachers, renderTeachers, editTeacher, saveTeacher, deleteTeacher
-        // Implementation follows same pattern as students.html
-        
-        async function loadTeachers() {
-            try {
-                const data = await apiRequest('/teachers');
-                teachers = data.teachers || [];
-                renderTeachers();
-            } catch {}
-        }
+async function loadTeachers(search = '') {
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '<tr class="empty-row"><td colspan="7">Loading…</td></tr>';
+  try {
+    const res = await api('/teachers');
+    // backend returns { success, data: [...] } — each teacher has userId populated
+    allTeachers = res.data || [];
+    if (search) {
+      const q = search.toLowerCase();
+      allTeachers = allTeachers.filter(t => t.userId?.name?.toLowerCase().includes(q));
+    }
+    renderTable(allTeachers);
+  } catch(e) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="7" style="color:var(--danger)">Error: ${e.message}</td></tr>`;
+    toast(e.message, 'error');
+  }
+}
 
-        function renderTeachers() {
-            const tbody = document.getElementById('teachersTableBody');
-            tbody.innerHTML = teachers.map(t => `
-                <tr>
-                    <td>${t._id.slice(-6)}</td>
-                    <td>${t.userId.name}</td>
-                    <td>${t.userId.email}</td>
-                    <td>${t.subjects?.join(', ') || 'N/A'}</td>
-                    <td>${t.classId?.name || 'N/A'}</td>
-                    <td><span class="badge bg-${t.status === 'active' ? 'success' : 'secondary'}">${t.status}</span></td>
-                    <td>
-                        <button class="btn btn-sm btn-outline-success me-1" onclick="editTeacher('${t._id}')">
-                            <i class="fas fa-edit"></i>
-                        </button>
-                        <button class="btn btn-sm btn-outline-danger" onclick="deleteTeacher('${t._id}')">
-                            <i class="fas fa-trash"></i>
-                        </button>
-                    </td>
-                </tr>
-            `).join('');
-        }
+function renderTable(teachers) {
+  const tbody = document.getElementById('tbody');
+  if (!teachers.length) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="7">No teachers yet. Click "+ Add Teacher".</td></tr>';
+    return;
+  }
+  tbody.innerHTML = teachers.map((t, i) => {
+    // ← KEY: name/email from populated userId
+    const name     = t.userId?.name  || '—';
+    const email    = t.userId?.email || '—';
+    const subjects = t.subjects?.join(', ') || '—';
+    const cls      = t.classId?.name || 'Unassigned';
+    const status   = t.status || 'active';
+    return `
+      <tr>
+        <td style="color:var(--muted)">${i+1}</td>
+        <td><strong>${name}</strong></td>
+        <td style="color:var(--muted)">${email}</td>
+        <td>${subjects}</td>
+        <td>${cls}</td>
+        <td><span class="badge badge-${status}">${status}</span></td>
+        <td>
+          <button class="btn btn-sm btn-ghost" onclick="openEditModal('${t._id}')">Edit</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteTeacher('${t._id}')" style="margin-left:6px">Delete</button>
+        </td>
+      </tr>`;
+  }).join('');
+}
 
-        // Add other functions following student pattern...
-    </script>
+let searchTimer;
+function handleSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => loadTeachers(document.getElementById('searchInput').value.trim()), 400);
+}
+
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modalTitle').textContent = 'Add Teacher';
+  ['fName','fEmail','fPassword','fSubjects'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('fClass').value = '';
+  document.getElementById('fEmail').disabled = false;
+  document.getElementById('fPassword').disabled = false;
+  document.getElementById('formError').style.display = 'none';
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function openEditModal(id) {
+  const t = allTeachers.find(x => x._id === id);
+  if (!t) return;
+  editingId = id;
+  document.getElementById('modalTitle').textContent = 'Edit Teacher';
+  document.getElementById('fName').value     = t.userId?.name || '';
+  document.getElementById('fEmail').value    = t.userId?.email || '';
+  document.getElementById('fPassword').value = '';
+  document.getElementById('fSubjects').value = t.subjects?.join(', ') || '';
+  document.getElementById('fClass').value    = t.classId?._id || '';
+  document.getElementById('fEmail').disabled    = true;
+  document.getElementById('fPassword').disabled = true;
+  document.getElementById('formError').style.display = 'none';
+  document.getElementById('modalOverlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  editingId = null;
+}
+
+function showFormError(msg) {
+  const el = document.getElementById('formError');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+async function saveTeacher() {
+  document.getElementById('formError').style.display = 'none';
+  const name     = document.getElementById('fName').value.trim();
+  const email    = document.getElementById('fEmail').value.trim();
+  const password = document.getElementById('fPassword').value;
+  const subjects = document.getElementById('fSubjects').value.split(',').map(s => s.trim()).filter(Boolean);
+  const classId  = document.getElementById('fClass').value;
+
+  if (!name) return showFormError('Name is required.');
+  if (!editingId && !email) return showFormError('Email is required.');
+  if (!editingId && password.length < 6) return showFormError('Password must be at least 6 characters.');
+
+  const btn = document.getElementById('saveBtn');
+  btn.textContent = 'Saving…'; btn.disabled = true;
+
+  try {
+    if (editingId) {
+      await api(`/teachers/${editingId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ name, subjects, classId: classId || null })
+      });
+      toast('Teacher updated!');
+    } else {
+      await api('/teachers', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password, subjects, classId: classId || null })
+      });
+      toast('Teacher added!');
+    }
+    closeModal();
+    loadTeachers();
+  } catch(e) {
+    showFormError(e.message);
+    toast(e.message, 'error');
+  } finally {
+    btn.textContent = 'Save Teacher'; btn.disabled = false;
+  }
+}
+
+async function deleteTeacher(id) {
+  const t = allTeachers.find(x => x._id === id);
+  if (!confirm(`Delete ${t?.userId?.name || 'this teacher'}?`)) return;
+  try {
+    await api(`/teachers/${id}`, { method: 'DELETE' });
+    toast('Teacher removed.');
+    loadTeachers();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+loadClassOptions();
+loadTeachers();
+</script>
 </body>
 </html>

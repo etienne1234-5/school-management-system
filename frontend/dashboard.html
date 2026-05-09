@@ -1,132 +1,243 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - School Management</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — SchoolMS</title>
+  <script src="shared.js"></script>
+  <style id="pageStyle"></style>
 </head>
 <body>
-    <!-- Navbar -->
-    <nav class="navbar navbar-expand-lg">
-        <div class="container-fluid">
-            <a class="navbar-brand text-white fw-bold fs-4" href="#">
-                <i class="fas fa-school me-2"></i>School Management
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="students.html"><i class="fas fa-users me-1"></i>Students</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="teachers.html"><i class="fas fa-chalkboard-teacher me-1"></i>Teachers</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="classes.html"><i class="fas fa-graduation-cap me-1"></i>Classes</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="subjects.html"><i class="fas fa-book me-1"></i>Subjects</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="attendance.html"><i class="fas fa-calendar-check me-1"></i>Attendance</a>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                            <i class="fas fa-user me-1"></i><span id="navUserName"></span>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
-                        </ul>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
+<div id="toastContainer"></div>
 
-    <div class="container mt-4">
-        <div class="row">
-            <div class="col-12">
-                <h2 class="mb-4">Welcome to Dashboard, <span id="dashUserName"></span>!</h2>
-                <div class="row g-4">
-                    <div class="col-md-3">
-                        <div class="card text-center h-100">
-                            <div class="card-body">
-                                <i class="fas fa-users fa-3x text-primary mb-3"></i>
-                                <h3 id="studentsCount">-</h3>
-                                <p class="card-text">Total Students</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card text-center h-100">
-                            <div class="card-body">
-                                <i class="fas fa-chalkboard-teacher fa-3x text-success mb-3"></i>
-                                <h3 id="teachersCount">-</h3>
-                                <p class="card-text">Total Teachers</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card text-center h-100">
-                            <div class="card-body">
-                                <i class="fas fa-graduation-cap fa-3x text-info mb-3"></i>
-                                <h3 id="classesCount">-</h3>
-                                <p class="card-text">Total Classes</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="col-md-3">
-                        <div class="card text-center h-100">
-                            <div class="card-body">
-                                <i class="fas fa-calendar-check fa-3x text-warning mb-3"></i>
-                                <h3 id="todayAttendance">-</h3>
-                                <p class="card-text">Today's Attendance</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+<script>
+document.getElementById('pageStyle').textContent = SHARED_STYLES;
+if (!guardAuth()) throw new Error();
+
+document.body.insertAdjacentHTML('afterbegin', renderNav('dashboard'));
+document.body.insertAdjacentHTML('beforeend', `
+  <div class="main">
+    <div class="page-header">
+      <div class="page-title">📊 Dashboard</div>
     </div>
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Students</div>
+        <div class="stat-value blue" id="statStudents">…</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Teachers</div>
+        <div class="stat-value purple" id="statTeachers">…</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Classes</div>
+        <div class="stat-value green" id="statClasses">…</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Subjects</div>
+        <div class="stat-value red" id="statSubjects">…</div>
+      </div>
+    </div>
+    <div style="color:var(--muted);font-size:14px;margin-top:8px">
+      Welcome back, <strong style="color:var(--text)" id="welcomeName"></strong>. 
+      Use the sidebar to manage your school data.
+    </div>
+  </div>
+`);
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="script.js"></script>
-    <script>
-        // Load dashboard data on page load
-        document.addEventListener('DOMContentLoaded', loadDashboard);
-        
-        async function loadDashboard() {
-            if (!token || !user) {
-                window.location.href = 'index.html';
-                return;
-            }
-            document.getElementById('navUserName').textContent = user.name;
-            document.getElementById('dashUserName').textContent = user.name;
-            
-            // Load counts (admin only for simplicity)
-            try {
-                const students = await apiRequest('/students');
-                document.getElementById('studentsCount').textContent = students.students?.length || 0;
-                
-                const teachers = await apiRequest('/teachers');
-                document.getElementById('teachersCount').textContent = teachers.teachers?.length || 0;
-                
-                const classes = await apiRequest('/classes');
-                document.getElementById('classesCount').textContent = classes.classes?.length || 0;
-                
-                // Today's attendance summary
-                const today = new Date().toISOString().split('T')[0];
-                const attendance = await apiRequest(`/attendance?date=${today}`);
-                document.getElementById('todayAttendance').textContent = attendance.attendance?.length || 0;
-            } catch (err) {
-                console.error('Dashboard load error:', err);
-            }
-        }
-    </script>
+document.getElementById('welcomeName').textContent = getUser()?.name || 'Admin';
+
+async function loadStats() {
+  try {
+    const [sr, tr, cr, subr] = await Promise.all([
+      api('/students'), api('/teachers'), api('/classes'), api('/subjects')
+    ]);
+    document.getElementById('statStudents').textContent = sr.pagination?.total ?? (sr.data?.length ?? 0);
+    document.getElementById('statTeachers').textContent = tr.pagination?.total ?? (tr.data?.length ?? 0);
+    const classes  = cr.data || cr.classes || [];
+    const subjects = subr.data || [];
+    document.getElementById('statClasses').textContent  = classes.length;
+    document.getElementById('statSubjects').textContent = subjects.length;
+  } catch(e) {
+    toast('Could not load stats: ' + e.message, 'error');
+  }
+}
+
+loadStats();
+</script>
+<style>
+  :root {
+  --bg: #0f172a;
+  --card: #111c33;
+  --card-hover: #162341;
+  --text: #e5e7eb;
+  --muted: #94a3b8;
+
+  --blue: #3b82f6;
+  --purple: #a855f7;
+  --green: #22c55e;
+  --red: #ef4444;
+
+  --border: rgba(255,255,255,0.08);
+}
+
+/* RESET */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: "Segoe UI", sans-serif;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+}
+
+/* SIDEBAR (if renderNav exists) */
+.sidebar {
+  width: 240px;
+  height: 100vh;
+  background: #0b1220;
+  padding: 20px;
+  position: fixed;
+  left: 0;
+  top: 0;
+  border-right: 1px solid var(--border);
+}
+
+.sidebar h2 {
+  color: white;
+  margin-bottom: 20px;
+}
+
+.sidebar a {
+  display: block;
+  padding: 12px;
+  margin: 6px 0;
+  color: var(--muted);
+  text-decoration: none;
+  border-radius: 8px;
+  transition: 0.2s;
+}
+
+.sidebar a:hover {
+  background: var(--card-hover);
+  color: white;
+}
+
+/* MAIN AREA */
+.main {
+  margin-left: 240px;
+  padding: 30px;
+  width: 100%;
+}
+
+/* HEADER */
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.page-title {
+  font-size: 26px;
+  font-weight: bold;
+}
+
+/* STATS GRID */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 20px;
+  margin-top: 20px;
+}
+
+/* CARD */
+.stat-card {
+  background: var(--card);
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  transition: 0.2s;
+}
+
+.stat-card:hover {
+  transform: translateY(-4px);
+  background: var(--card-hover);
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.stat-value {
+  font-size: 28px;
+  font-weight: bold;
+  margin-top: 10px;
+}
+
+/* COLORS */
+.blue { color: var(--blue); }
+.purple { color: var(--purple); }
+.green { color: var(--green); }
+.red { color: var(--red); }
+
+/* WELCOME TEXT */
+.welcome {
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+/* TOAST */
+#toastContainer {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 9999;
+}
+
+.toast {
+  background: #1f2937;
+  color: white;
+  padding: 12px 16px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  border-left: 4px solid var(--blue);
+  animation: slideIn 0.3s ease;
+}
+
+.toast.error {
+  border-left-color: var(--red);
+}
+
+.toast.success {
+  border-left-color: var(--green);
+}
+
+@keyframes slideIn {
+  from { transform: translateX(100px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+  .sidebar {
+    width: 100px;
+  }
+
+  .main {
+    margin-left: 100px;
+  }
+
+  .stat-value {
+    font-size: 22px;
+  }
+}
+</style>
 </body>
 </html>

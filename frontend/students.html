@@ -1,259 +1,264 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Students - School Management</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Students — SchoolMS</title>
+  <script src="shared.js"></script>
+  <style id="pageStyle"></style>
 </head>
 <body>
-    <!-- Navbar (same as dashboard) -->
-    <nav class="navbar navbar-expand-lg">
-        <div class="container-fluid">
-            <a class="navbar-brand text-white fw-bold fs-4" href="dashboard.html">
-                <i class="fas fa-school me-2"></i>School Management
-            </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav ms-auto">
-                    <li class="nav-item">
-                        <a class="nav-link active" href="students.html"><i class="fas fa-users me-1"></i>Students</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="teachers.html"><i class="fas fa-chalkboard-teacher me-1"></i>Teachers</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="classes.html"><i class="fas fa-graduation-cap me-1"></i>Classes</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="subjects.html"><i class="fas fa-book me-1"></i>Subjects</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="attendance.html"><i class="fas fa-calendar-check me-1"></i>Attendance</a>
-                    </li>
-                    <li class="nav-item dropdown">
-                        <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown">
-                            <i class="fas fa-user me-1"></i><span id="navUserName"></span>
-                        </a>
-                        <ul class="dropdown-menu">
-                            <li><a class="dropdown-item" href="#" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
-                        </ul>
-                    </li>
-                </ul>
-            </div>
-        </div>
-    </nav>
+<div id="toastContainer"></div>
 
-    <div class="container mt-4">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h2><i class="fas fa-users text-primary me-2"></i>Students Management</h2>
-            <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#studentModal">
-                <i class="fas fa-plus me-1"></i>Add Student
-            </button>
-        </div>
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title" id="modalTitle">Add Student</div>
 
-        <!-- Search & Filter -->
-        <div class="card mb-4">
-            <div class="card-body">
-                <div class="row g-3">
-                    <div class="col-md-4">
-                        <input type="text" class="form-control" id="searchStudents" placeholder="Search by name...">
-                    </div>
-                    <div class="col-md-3">
-                        <select class="form-select" id="filterClass">
-                            <option value="">All Classes</option>
-                        </select>
-                    </div>
-                    <div class="col-md-2">
-                        <button class="btn btn-outline-primary w-100" onclick="loadStudents()">
-                            <i class="fas fa-search"></i> Filter
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
+    <label>Full Name *</label>
+    <input type="text" id="fName" placeholder="e.g. John Doe" />
 
-        <!-- Students List -->
-        <div class="table-responsive">
-            <table class="table table-hover">
-                <thead class="table-dark">
-                    <tr>
-                        <th>ID</th>
-                        <th>Name</th>
-                        <th>Email</th>
-                        <th>Class</th>
-                        <th>Status</th>
-                        <th>Parent Contact</th>
-                        <th>Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="studentsTableBody">
-                    <!-- Data loaded by JS -->
-                </tbody>
-            </table>
-        </div>
+    <label>Email *</label>
+    <input type="email" id="fEmail" placeholder="john@school.com" />
+
+    <label>Password * <span style="font-size:11px;text-transform:none;font-weight:400">(min 6 chars)</span></label>
+    <input type="password" id="fPassword" placeholder="Set a password" />
+
+    <label>Parent Contact</label>
+    <input type="text" id="fParent" placeholder="e.g. +250 788 000 000" />
+
+    <label>Assign to Class</label>
+    <select id="fClass">
+      <option value="">— No class —</option>
+    </select>
+
+    <div class="form-error" id="formError"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="saveBtn" onclick="saveStudent()">Save Student</button>
     </div>
+  </div>
+</div>
 
-    <!-- Add/Edit Student Modal -->
-    <div class="modal fade" id="studentModal" tabindex="-1">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="studentModalTitle">Add Student</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                </div>
-                <div class="modal-body">
-                    <form id="studentForm">
-                        <input type="hidden" id="editStudentId">
-                        <div class="mb-3">
-                            <label class="form-label">Name</label>
-                            <input type="text" class="form-control" id="studentName" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Email</label>
-                            <input type="email" class="form-control" id="studentEmail" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Password</label>
-                            <input type="password" class="form-control" id="studentPassword" required>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Parent Contact</label>
-                            <input type="tel" class="form-control" id="parentContact">
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Class</label>
-                            <select class="form-select" id="studentClass" required>
-                                <option value="">Select Class</option>
-                            </select>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Status</label>
-                            <select class="form-select" id="studentStatus">
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
-                        </div>
-                    </form>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-primary" onclick="saveStudent()">Save Student</button>
-                </div>
-            </div>
-        </div>
+<script>
+document.getElementById('pageStyle').textContent = SHARED_STYLES;
+if (!guardAuth()) throw new Error('Not authenticated');
+
+document.body.insertAdjacentHTML('afterbegin', renderNav('students'));
+
+// Build main layout
+document.body.insertAdjacentHTML('beforeend', `
+  <div class="main">
+    <div class="page-header">
+      <div class="page-title">👨‍🎓 Students</div>
+      <button class="btn btn-primary" onclick="openAddModal()">+ Add Student</button>
     </div>
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="Search by name…" oninput="handleSearch()" />
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Class</th>
+            <th>Parent Contact</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody">
+          <tr class="empty-row"><td colspan="7">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+`);
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="script.js"></script>
-    <script>
-        let students = [];
-        let classes = [];
+let allStudents = [];
+let editingId = null;
+let classOptions = [];
 
-        document.addEventListener('DOMContentLoaded', async () => {
-            if (!token || !user) window.location.href = 'index.html';
-            document.getElementById('navUserName').textContent = user.name;
-            await loadClasses();
-            await loadStudents();
-        });
+// ─── Load classes for dropdown ───────────────────────────────────
+async function loadClassOptions() {
+  try {
+    const res = await api('/classes');
+    // backend may return res.data or res.classes
+    classOptions = res.data || res.classes || [];
+    const sel = document.getElementById('fClass');
+    classOptions.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c._id;
+      opt.textContent = c.name;
+      sel.appendChild(opt);
+    });
+  } catch (e) { /* ignore — classes optional */ }
+}
 
-        async function loadClasses() {
-            try {
-                const data = await apiRequest('/classes');
-                const select = document.getElementById('filterClass');
-                data.classes.forEach(cls => {
-                    select.innerHTML += `<option value="${cls._id}">${cls.name}</option>`;
-                });
-            } catch {}
-        }
+// ─── Load & render students ───────────────────────────────────────
+// KEY FIX: backend returns res.data (array), each student has:
+//   student.userId.name, student.userId.email  (populated)
+//   student.classId.name                        (populated)
+async function loadStudents(search = '') {
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '<tr class="empty-row"><td colspan="7">Loading…</td></tr>';
+  try {
+    let url = '/students';
+    if (search) url += `?search=${encodeURIComponent(search)}`;
+    const res = await api(url);
 
-        async function loadStudents(search = '', classId = '') {
-            try {
-                let endpoint = '/students';
-                if (search || classId) endpoint += `?search=${search}&classId=${classId}`;
-                const data = await apiRequest(endpoint);
-                students = data.students || [];
-                renderStudents();
-            } catch {}
-        }
+    // ← backend returns { success, data: [...], pagination }
+    allStudents = res.data || [];
 
-        function renderStudents() {
-            const tbody = document.getElementById('studentsTableBody');
-            tbody.innerHTML = students.map(s => `
-                <tr>
-                    <td>${s._id.slice(-6)}</td>
-                    <td>${s.userId.name}</td>
-                    <td>${s.userId.email}</td>
-                    <td>${s.classId?.name || 'N/A'}</td>
-                    <td><span class="badge bg-${s.status === 'active' ? 'success' : 'secondary'}">${s.status}</span></td>
-                    <td>${s.parentContact || 'N/A'}</td>
-                    <td>
-                        <button class="btn btn-sm btn-outline-primary me-1" onclick="editStudent('${s._id}')">
-                            <i class="fas fa-edit"></i>
-                        </button>
-                        <button class="btn btn-sm btn-outline-danger" onclick="deleteStudent('${s._id}')">
-                            <i class="fas fa-trash"></i>
-                        </button>
-                    </td>
-                </tr>
-            `).join('');
-        }
+    renderTable(allStudents);
+  } catch (e) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="7" style="color:var(--danger)">Error: ${e.message}</td></tr>`;
+    toast(e.message, 'error');
+  }
+}
 
-        function editStudent(id) {
-            const student = students.find(s => s._id === id);
-            if (!student) return;
-            document.getElementById('editStudentId').value = id;
-            document.getElementById('studentModalTitle').textContent = 'Edit Student';
-            document.getElementById('studentName').value = student.userId.name;
-            document.getElementById('studentEmail').value = student.userId.email;
-            document.getElementById('parentContact').value = student.parentContact;
-            document.getElementById('studentClass').value = student.classId?._id || '';
-            document.getElementById('studentStatus').value = student.status;
-            new bootstrap.Modal(document.getElementById('studentModal')).show();
-        }
+function renderTable(students) {
+  const tbody = document.getElementById('tbody');
+  if (!students.length) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="7">No students found. Click "+ Add Student" to create one.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = students.map((s, i) => {
+    // ← CRITICAL: name & email come from the populated userId field
+    const name   = s.userId?.name  || '—';
+    const email  = s.userId?.email || '—';
+    const cls    = s.classId?.name || 'No class';
+    const parent = s.parentContact  || '—';
+    const status = s.status || 'active';
+    return `
+      <tr>
+        <td style="color:var(--muted)">${i + 1}</td>
+        <td><strong>${name}</strong></td>
+        <td style="color:var(--muted)">${email}</td>
+        <td>${cls}</td>
+        <td>${parent}</td>
+        <td><span class="badge badge-${status}">${status}</span></td>
+        <td>
+          <button class="btn btn-sm btn-ghost" onclick="openEditModal('${s._id}')">Edit</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteStudent('${s._id}')" style="margin-left:6px">Delete</button>
+        </td>
+      </tr>`;
+  }).join('');
+}
 
-        async function saveStudent() {
-            const id = document.getElementById('editStudentId').value;
-            const isEdit = !!id;
-            const body = {
-                name: document.getElementById('studentName').value,
-                email: document.getElementById('studentEmail').value,
-                password: document.getElementById('studentPassword').value,
-                parentContact: document.getElementById('parentContact').value,
-                classId: document.getElementById('studentClass').value,
-                status: document.getElementById('studentStatus').value
-            };
+// ─── Search ───────────────────────────────────────────────────────
+let searchTimer;
+function handleSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    loadStudents(document.getElementById('searchInput').value.trim());
+  }, 400);
+}
 
-            try {
-                if (isEdit) {
-                    await apiRequest(`/students/${id}`, { method: 'PUT', body: JSON.stringify(body) });
-                } else {
-                    await apiRequest('/students', { method: 'POST', body: JSON.stringify(body) });
-                }
-                bootstrap.Modal.getInstance(document.getElementById('studentModal')).hide();
-                loadStudents();
-                document.getElementById('studentForm').reset();
-            } catch (err) {
-                console.error(err);
-            }
-        }
+// ─── Modal helpers ────────────────────────────────────────────────
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modalTitle').textContent = 'Add Student';
+  document.getElementById('fName').value = '';
+  document.getElementById('fEmail').value = '';
+  document.getElementById('fPassword').value = '';
+  document.getElementById('fParent').value = '';
+  document.getElementById('fClass').value = '';
+  document.getElementById('fPassword').disabled = false;
+  document.getElementById('fEmail').disabled = false;
+  document.getElementById('formError').style.display = 'none';
+  document.getElementById('modalOverlay').classList.add('open');
+}
 
-        async function deleteStudent(id) {
-            if (!confirm('Delete this student?')) return;
-            try {
-                await apiRequest(`/students/${id}`, { method: 'DELETE' });
-                loadStudents();
-            } catch {}
-        }
+function openEditModal(id) {
+  const s = allStudents.find(x => x._id === id);
+  if (!s) return;
+  editingId = id;
+  document.getElementById('modalTitle').textContent = 'Edit Student';
+  document.getElementById('fName').value    = s.userId?.name || '';
+  document.getElementById('fEmail').value   = s.userId?.email || '';
+  document.getElementById('fPassword').value = '';
+  document.getElementById('fParent').value  = s.parentContact || '';
+  document.getElementById('fClass').value   = s.classId?._id || '';
+  // email/password not editable in update (backend handles via User model)
+  document.getElementById('fEmail').disabled = true;
+  document.getElementById('fPassword').disabled = true;
+  document.getElementById('formError').style.display = 'none';
+  document.getElementById('modalOverlay').classList.add('open');
+}
 
-        // Search on input
-        document.getElementById('searchStudents').addEventListener('input', (e) => {
-            loadStudents(e.target.value);
-        });
-    </script>
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('open');
+  editingId = null;
+}
+
+function showFormError(msg) {
+  const el = document.getElementById('formError');
+  el.textContent = msg; el.style.display = 'block';
+}
+
+// ─── Save (create or update) ──────────────────────────────────────
+async function saveStudent() {
+  document.getElementById('formError').style.display = 'none';
+  const name     = document.getElementById('fName').value.trim();
+  const email    = document.getElementById('fEmail').value.trim();
+  const password = document.getElementById('fPassword').value;
+  const parent   = document.getElementById('fParent').value.trim();
+  const classId  = document.getElementById('fClass').value;
+
+  if (!name) return showFormError('Name is required.');
+  if (!editingId && !email) return showFormError('Email is required.');
+  if (!editingId && password.length < 6) return showFormError('Password must be at least 6 characters.');
+
+  const btn = document.getElementById('saveBtn');
+  btn.textContent = 'Saving…'; btn.disabled = true;
+
+  try {
+    if (editingId) {
+      // UPDATE — only send fields that can be updated
+      await api(`/students/${editingId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ name, parentContact: parent, classId: classId || null })
+      });
+      toast('Student updated!');
+    } else {
+      // CREATE — send full user data; backend creates User + Student
+      await api('/students', {
+        method: 'POST',
+        body: JSON.stringify({ name, email, password, parentContact: parent, classId: classId || null })
+      });
+      toast('Student added!');
+    }
+    closeModal();
+    loadStudents(); // ← refresh table so new data appears immediately
+  } catch (e) {
+    showFormError(e.message);
+    toast(e.message, 'error');
+  } finally {
+    btn.textContent = 'Save Student'; btn.disabled = false;
+  }
+}
+
+// ─── Delete ───────────────────────────────────────────────────────
+async function deleteStudent(id) {
+  const s = allStudents.find(x => x._id === id);
+  const name = s?.userId?.name || 'this student';
+  if (!confirm(`Delete ${name}? (marks as inactive)`)) return;
+  try {
+    await api(`/students/${id}`, { method: 'DELETE' });
+    toast('Student removed.');
+    loadStudents();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+// ─── Init ─────────────────────────────────────────────────────────
+loadClassOptions();
+loadStudents();
+</script>
 </body>
 </html>

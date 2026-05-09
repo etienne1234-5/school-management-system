@@ -1,19 +1,24 @@
-const jwt = require('jsonwebtoken');
-const crypto = require('crypto');
+
+
+exports.register = async (req, res, next) => {
+  console.log('ADMIN_SECRET from env:', process.env.ADMIN_SECRET);
+  console.log('adminSecret from request:', req.body.adminSecret);
+
+  // ... rest of your code
+}
 const User = require('../models/User');
-const Student = require('../models/Student');
-const Teacher = require('../models/Teacher');
+const jwt = require('jsonwebtoken');
 
-// Generate JWT Token
-const signToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRE,
-  });
-};
-
-// Send token response
+// ─────────────────────────────────────────────
+// Helper: sign JWT and send response
+// ─────────────────────────────────────────────
 const sendTokenResponse = (user, statusCode, res) => {
-  const token = signToken(user._id);
+  const token = jwt.sign(
+    { id: user._id, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: process.env.JWT_EXPIRE || '30d' }
+  );
+
   res.status(statusCode).json({
     success: true,
     token,
@@ -26,46 +31,77 @@ const sendTokenResponse = (user, statusCode, res) => {
   });
 };
 
-// @desc    Register user
+// ─────────────────────────────────────────────
+// @desc    Register
 // @route   POST /api/auth/register
 // @access  Public
+//
+// HOW ROLES WORK:
+//   - No role field sent  → always becomes 'student'
+//   - role: 'teacher'     → always becomes 'student' (teachers created by admin only)
+//   - role: 'admin'       → requires correct ADMIN_SECRET in request body
+// ─────────────────────────────────────────────
 exports.register = async (req, res, next) => {
   try {
-    const { name, email, password, role, parentContact, classId, subjects } =
-      req.body;
+    const { name, email, password, role, adminSecret } = req.body;
 
-    // Check if user exists
-    const existingUser = await User.findOne({ email });
-    if (existingUser) {
+    // ── Basic validation ──────────────────────
+    if (!name || !email || !password) {
       return res.status(400).json({
         success: false,
-        message: 'Email already registered',
+        message: 'Please provide name, email, and password.',
       });
     }
 
-    // Create user
+    if (password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters.',
+      });
+    }
+
+    // ── Check email not already taken ─────────
+    const existing = await User.findOne({ email });
+    if (existing) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email is already registered.',
+      });
+    }
+
+    // ── Role assignment logic ─────────────────
+    let assignedRole = 'student'; // safe default for everyone
+
+    if (role === 'admin') {
+      // Must supply the correct secret key to claim admin role
+      if (!adminSecret) {
+        return res.status(403).json({
+          success: false,
+          message: 'Admin secret key is required to register as admin.',
+        });
+      }
+
+      if (adminSecret !== process.env.ADMIN_SECRET) {
+        return res.status(403).json({
+          success: false,
+          message: 'Invalid admin secret key.',
+        });
+      }
+
+      // Secret matched — grant admin role
+      assignedRole = 'admin';
+    }
+
+    // Note: role: 'teacher' on this public route is silently treated as student.
+    // Teachers are created by admin only via POST /api/teachers.
+
+    // ── Create user ───────────────────────────
     const user = await User.create({
       name,
       email,
       password,
-      role: role || 'student',
+      role: assignedRole,
     });
-
-    // Create associated profile based on role
-    if (role === 'student' || !role) {
-      await Student.create({
-        userId: user._id,
-        classId: classId || null,
-        parentContact: parentContact || '',
-      });
-    } else if (role === 'teacher') {
-      await Teacher.create({
-        userId: user._id,
-        subjects: subjects || [],
-        classId: null,
-      });
-    }
-    // Admin doesn't need additional profile
 
     sendTokenResponse(user, 201, res);
   } catch (error) {
@@ -73,38 +109,37 @@ exports.register = async (req, res, next) => {
   }
 };
 
-// @desc    Login user
+// ─────────────────────────────────────────────
+// @desc    Login
 // @route   POST /api/auth/login
 // @access  Public
+// ─────────────────────────────────────────────
 exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
-    // Validate email & password
     if (!email || !password) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide email and password',
+        message: 'Please provide email and password.',
       });
     }
 
-    // Check for user
+    // Must select password manually since select: false in schema
     const user = await User.findOne({ email }).select('+password');
 
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials',
+        message: 'Invalid credentials.',
       });
     }
 
-    // Check if password matches
     const isMatch = await user.comparePassword(password);
-
     if (!isMatch) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials',
+        message: 'Invalid credentials.',
       });
     }
 
@@ -114,141 +149,18 @@ exports.login = async (req, res, next) => {
   }
 };
 
+// ─────────────────────────────────────────────
 // @desc    Get current logged in user
 // @route   GET /api/auth/me
 // @access  Private
+// ─────────────────────────────────────────────
 exports.getMe = async (req, res, next) => {
   try {
     const user = await User.findById(req.user.id);
-
     res.status(200).json({
       success: true,
-      user,
+      data: user,
     });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// @desc    Request password reset
-// @route   POST /api/auth/password-reset
-// @access  Public
-exports.forgotPassword = async (req, res, next) => {
-  try {
-    const { email } = req.body;
-
-    const user = await User.findOne({ email });
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'Email not found',
-      });
-    }
-
-    // Get Reset Token
-    const resetToken = crypto.randomBytes(20).toString('hex');
-
-    // Hash token and set to resetPasswordToken field
-    user.resetPasswordToken = crypto
-      .createHash('sha256')
-      .update(resetToken)
-      .digest('hex');
-
-    // Set expire
-    user.resetPasswordExpire = Date.now() + 10 * 60 * 1000; // 10 minutes
-
-    await user.save({ validateBeforeSave: false });
-
-    res.status(200).json({
-      success: true,
-      message: 'Password reset email sent',
-      resetToken, // In production, send via email
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// @desc    Reset password
-// @route   PUT /api/auth/password-reset/:resetToken
-// @access  Public
-exports.resetPassword = async (req, res, next) => {
-  try {
-    // Get hashed token
-    const resetPasswordToken = crypto
-      .createHash('sha256')
-      .update(req.params.token)
-      .digest('hex');
-
-    const user = await User.findOne({
-      resetPasswordToken,
-      resetPasswordExpire: { $gt: Date.now() },
-    });
-
-    if (!user) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid token',
-      });
-    }
-
-    // Set new password
-    user.password = req.body.newPassword;
-    user.resetPasswordToken = undefined;
-    user.resetPasswordExpire = undefined;
-
-    await user.save();
-
-    sendTokenResponse(user, 200, res);
-  } catch (error) {
-    next(error);
-  }
-};
-
-// @desc    Update user profile
-// @route   PUT /api/auth/profile
-// @access  Private
-exports.updateProfile = async (req, res, next) => {
-  try {
-    const fieldsToUpdate = {
-      name: req.body.name,
-      email: req.body.email,
-    };
-
-    const user = await User.findByIdAndUpdate(req.user.id, fieldsToUpdate, {
-      new: true,
-      runValidators: true,
-    });
-
-    res.status(200).json({
-      success: true,
-      user,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// @desc    Update password
-// @route   PUT /api/auth/password
-// @access  Private
-exports.updatePassword = async (req, res, next) => {
-  try {
-    const user = await User.findById(req.user.id).select('+password');
-
-    // Check current password
-    if (!(await user.comparePassword(req.body.currentPassword))) {
-      return res.status(401).json({
-        success: false,
-        message: 'Current password is incorrect',
-      });
-    }
-
-    user.password = req.body.newPassword;
-    await user.save();
-
-    sendTokenResponse(user, 200, res);
   } catch (error) {
     next(error);
   }
