@@ -9,21 +9,21 @@
 </head>
 <body>
 <div id="toastContainer"></div>
-
+ 
 <div class="modal-overlay" id="modalOverlay">
   <div class="modal">
     <button class="modal-close" onclick="closeModal()">✕</button>
     <div class="modal-title" id="modalTitle">Add Subject</div>
-
+ 
     <label>Subject Name *</label>
     <input type="text" id="fName" placeholder="e.g. Mathematics" />
-
+ 
     <label>Class *</label>
     <select id="fClass"><option value="">— Select class —</option></select>
-
+ 
     <label>Teacher</label>
     <select id="fTeacher"><option value="">— Select teacher —</option></select>
-
+ 
     <div class="form-error" id="formError"></div>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
@@ -31,34 +31,95 @@
     </div>
   </div>
 </div>
-
+ 
 <script>
 document.getElementById('pageStyle').textContent = SHARED_STYLES;
 if (!guardAuth()) throw new Error();
-
+ 
+const currentUser = getUser();
+const isStudent = currentUser?.role === 'student';
+ 
 document.body.insertAdjacentHTML('afterbegin', renderNav('subjects'));
-document.body.insertAdjacentHTML('beforeend', `
-  <div class="main">
-    <div class="page-header">
-      <div class="page-title">📚 Subjects</div>
-      <button class="btn btn-primary" onclick="openAddModal()">+ Add Subject</button>
+ 
+if (isStudent) {
+  // ── STUDENT VIEW: read-only, own class's subjects only, no Add button ──
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="main">
+      <div class="page-header">
+        <div class="page-title">📚 My Subjects</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Subject</th><th>Teacher</th></tr>
+          </thead>
+          <tbody id="tbody">
+            <tr class="empty-row"><td colspan="3">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>#</th><th>Subject</th><th>Class</th><th>Teacher</th><th>Actions</th></tr>
-        </thead>
-        <tbody id="tbody">
-          <tr class="empty-row"><td colspan="5">Loading…</td></tr>
-        </tbody>
-      </table>
+  `);
+  loadMySubjects();
+} else {
+  // ── ADMIN/TEACHER VIEW ──
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="main">
+      <div class="page-header">
+        <div class="page-title">📚 Subjects</div>
+        <button class="btn btn-primary" onclick="openAddModal()">+ Add Subject</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Subject</th><th>Class</th><th>Teacher</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="tbody">
+            <tr class="empty-row"><td colspan="5">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-  </div>
-`);
-
+  `);
+  loadDropdowns();
+  loadSubjects();
+}
+ 
+// ────────────────────────────────────────────────────────
+// STUDENT: load subjects for own class only
+// ────────────────────────────────────────────────────────
+async function loadMySubjects() {
+  const tbody = document.getElementById('tbody');
+  try {
+    const res = await api('/subjects/me');
+    const subjects = res.data || [];
+ 
+    if (!subjects.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="3">No subjects assigned to your class yet.</td></tr>';
+      return;
+    }
+ 
+    tbody.innerHTML = subjects.map((s, i) => {
+      const teacher = s.teacherId?.userId?.name || '—';
+      return `
+        <tr>
+          <td style="color:var(--muted)">${i+1}</td>
+          <td><strong>${s.name}</strong></td>
+          <td>${teacher}</td>
+        </tr>`;
+    }).join('');
+  } catch(e) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="3" style="color:var(--danger)">Error: ${e.message}</td></tr>`;
+    toast(e.message, 'error');
+  }
+}
+ 
+// ────────────────────────────────────────────────────────
+// ADMIN / TEACHER functions (unchanged from original)
+// ────────────────────────────────────────────────────────
 let allSubjects = [];
 let editingId = null;
-
+ 
 async function loadDropdowns() {
   try {
     const [cr, tr] = await Promise.all([api('/classes'), api('/teachers')]);
@@ -70,7 +131,7 @@ async function loadDropdowns() {
     teachers.forEach(t => { const o = document.createElement('option'); o.value = t._id; o.textContent = t.userId?.name || t._id; tSel.appendChild(o); });
   } catch(e) {}
 }
-
+ 
 async function loadSubjects() {
   const tbody = document.getElementById('tbody');
   tbody.innerHTML = '<tr class="empty-row"><td colspan="5">Loading…</td></tr>';
@@ -83,7 +144,7 @@ async function loadSubjects() {
     toast(e.message, 'error');
   }
 }
-
+ 
 function renderTable(subjects) {
   const tbody = document.getElementById('tbody');
   if (!subjects.length) {
@@ -106,7 +167,7 @@ function renderTable(subjects) {
       </tr>`;
   }).join('');
 }
-
+ 
 function openAddModal() {
   editingId = null;
   document.getElementById('modalTitle').textContent = 'Add Subject';
@@ -116,7 +177,7 @@ function openAddModal() {
   document.getElementById('formError').style.display = 'none';
   document.getElementById('modalOverlay').classList.add('open');
 }
-
+ 
 function openEditModal(id) {
   const s = allSubjects.find(x => x._id === id);
   if (!s) return;
@@ -128,17 +189,17 @@ function openEditModal(id) {
   document.getElementById('formError').style.display = 'none';
   document.getElementById('modalOverlay').classList.add('open');
 }
-
+ 
 function closeModal() {
   document.getElementById('modalOverlay').classList.remove('open');
   editingId = null;
 }
-
+ 
 function showFormError(msg) {
   const el = document.getElementById('formError');
   el.textContent = msg; el.style.display = 'block';
 }
-
+ 
 async function saveSubject() {
   document.getElementById('formError').style.display = 'none';
   const name      = document.getElementById('fName').value.trim();
@@ -146,10 +207,10 @@ async function saveSubject() {
   const teacherId = document.getElementById('fTeacher').value;
   if (!name) return showFormError('Subject name is required.');
   if (!classId) return showFormError('Please select a class.');
-
+ 
   const btn = document.getElementById('saveBtn');
   btn.textContent = 'Saving…'; btn.disabled = true;
-
+ 
   try {
     if (editingId) {
       await api(`/subjects/${editingId}`, { method: 'PUT', body: JSON.stringify({ name, classId, teacherId: teacherId || null }) });
@@ -167,7 +228,7 @@ async function saveSubject() {
     btn.textContent = 'Save Subject'; btn.disabled = false;
   }
 }
-
+ 
 async function deleteSubject(id) {
   const s = allSubjects.find(x => x._id === id);
   if (!confirm(`Delete subject "${s?.name || ''}"?`)) return;
@@ -177,9 +238,7 @@ async function deleteSubject(id) {
     loadSubjects();
   } catch(e) { toast(e.message, 'error'); }
 }
-
-loadDropdowns();
-loadSubjects();
 </script>
 </body>
 </html>
+ 

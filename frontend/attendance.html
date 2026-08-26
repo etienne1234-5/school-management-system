@@ -9,28 +9,28 @@
 </head>
 <body>
 <div id="toastContainer"></div>
-
+ 
 <div class="modal-overlay" id="modalOverlay">
   <div class="modal">
     <button class="modal-close" onclick="closeModal()">✕</button>
     <div class="modal-title">Mark Attendance</div>
-
+ 
     <label>Student *</label>
     <select id="fStudent"><option value="">— Select student —</option></select>
-
+ 
     <label>Class *</label>
     <select id="fClass"><option value="">— Select class —</option></select>
-
+ 
     <label>Date *</label>
     <input type="date" id="fDate" />
-
+ 
     <label>Status *</label>
     <select id="fStatus">
       <option value="present">Present</option>
       <option value="absent">Absent</option>
       <option value="late">Late</option>
     </select>
-
+ 
     <div class="form-error" id="formError"></div>
     <div class="modal-actions">
       <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
@@ -38,55 +38,131 @@
     </div>
   </div>
 </div>
-
+ 
 <script>
 document.getElementById('pageStyle').textContent = SHARED_STYLES;
 if (!guardAuth()) throw new Error();
-
+ 
+const currentUser = getUser();
+const isStudent = currentUser?.role === 'student';
+ 
 document.body.insertAdjacentHTML('afterbegin', renderNav('attendance'));
-document.body.insertAdjacentHTML('beforeend', `
-  <div class="main">
-    <div class="page-header">
-      <div class="page-title">✅ Attendance</div>
-      <button class="btn btn-primary" onclick="openModal()">+ Mark Attendance</button>
+ 
+if (isStudent) {
+  // ── STUDENT VIEW: read-only, own records only, no date filter, no Mark button ──
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="main">
+      <div class="page-header">
+        <div class="page-title">✅ My Attendance</div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Class</th><th>Date</th><th>Status</th><th>Marked By</th></tr>
+          </thead>
+          <tbody id="tbody">
+            <tr class="empty-row"><td colspan="5">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-    <div class="search-bar">
-      <label style="margin:0;color:var(--muted);font-size:13px;white-space:nowrap">Filter by date:</label>
-      <input type="date" id="filterDate" onchange="loadAttendance()" style="width:180px" />
-      <select id="filterClass" onchange="loadAttendance()" style="width:200px">
-        <option value="">All classes</option>
-      </select>
+  `);
+  loadMyAttendance();
+} else {
+  // ── ADMIN/TEACHER VIEW ──
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="main">
+      <div class="page-header">
+        <div class="page-title">✅ Attendance</div>
+        <button class="btn btn-primary" onclick="openModal()">+ Mark Attendance</button>
+      </div>
+      <div class="search-bar">
+        <label style="margin:0;color:var(--muted);font-size:13px;white-space:nowrap">Filter by date:</label>
+        <input type="date" id="filterDate" onchange="loadAttendance()" style="width:180px" />
+        <select id="filterClass" onchange="loadAttendance()" style="width:200px">
+          <option value="">All classes</option>
+        </select>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Student</th><th>Class</th><th>Date</th><th>Status</th><th>Marked By</th></tr>
+          </thead>
+          <tbody id="tbody">
+            <tr class="empty-row"><td colspan="6">Select a date to view attendance.</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>#</th><th>Student</th><th>Class</th><th>Date</th><th>Status</th><th>Marked By</th></tr>
-        </thead>
-        <tbody id="tbody">
-          <tr class="empty-row"><td colspan="6">Select a date to view attendance.</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-`);
-
-// Set today as default filter
-document.getElementById('filterDate').value = new Date().toISOString().split('T')[0];
-document.getElementById('fDate').value = new Date().toISOString().split('T')[0];
-
+  `);
+ 
+  // Set today as default filter
+  document.getElementById('filterDate').value = new Date().toISOString().split('T')[0];
+  document.getElementById('fDate').value = new Date().toISOString().split('T')[0];
+ 
+  loadDropdowns();
+  loadAttendance();
+}
+ 
+// ────────────────────────────────────────────────────────
+// STUDENT: load own attendance only
+// Requires GET /api/students/me (or getMe returning studentProfileId)
+// to resolve the Student._id for the logged-in user.
+// ────────────────────────────────────────────────────────
+async function loadMyAttendance() {
+  const tbody = document.getElementById('tbody');
+  try {
+    const meRes = await api('/students/me');
+    const studentId = meRes.data?._id;
+ 
+    if (!studentId) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="5">Could not resolve your student profile.</td></tr>';
+      return;
+    }
+ 
+    const res = await api(`/attendance/student/${studentId}`);
+    const records = res.data || [];
+ 
+    if (!records.length) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="5">No attendance records yet.</td></tr>';
+      return;
+    }
+ 
+    tbody.innerHTML = records.map((r, i) => {
+      const cls      = r.classId?.name           || '—';
+      const date_str = r.date ? new Date(r.date).toLocaleDateString() : '—';
+      const teacher  = r.markedBy?.userId?.name  || '—';
+      return `
+        <tr>
+          <td style="color:var(--muted)">${i+1}</td>
+          <td>${cls}</td>
+          <td>${date_str}</td>
+          <td><span class="badge badge-${r.status}">${r.status}</span></td>
+          <td>${teacher}</td>
+        </tr>`;
+    }).join('');
+  } catch(e) {
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="5" style="color:var(--danger)">Error: ${e.message}</td></tr>`;
+    toast(e.message, 'error');
+  }
+}
+ 
+// ────────────────────────────────────────────────────────
+// ADMIN / TEACHER functions (unchanged from original)
+// ────────────────────────────────────────────────────────
 async function loadDropdowns() {
   try {
     const [sr, cr] = await Promise.all([api('/students'), api('/classes')]);
     const students = sr.data || [];
     const classes  = cr.data || cr.classes || [];
-
+ 
     const sSel = document.getElementById('fStudent');
     students.forEach(s => {
       const o = document.createElement('option');
       o.value = s._id; o.textContent = s.userId?.name || s._id;
       sSel.appendChild(o);
     });
-
+ 
     ['fClass','filterClass'].forEach(id => {
       const sel = document.getElementById(id);
       classes.forEach(c => {
@@ -97,7 +173,7 @@ async function loadDropdowns() {
     });
   } catch(e) {}
 }
-
+ 
 async function loadAttendance() {
   const date    = document.getElementById('filterDate').value;
   const classId = document.getElementById('filterClass').value;
@@ -136,7 +212,7 @@ async function loadAttendance() {
     toast(e.message, 'error');
   }
 }
-
+ 
 function openModal() {
   document.getElementById('formError').style.display = 'none';
   document.getElementById('modalOverlay').classList.add('open');
@@ -144,18 +220,18 @@ function openModal() {
 function closeModal() {
   document.getElementById('modalOverlay').classList.remove('open');
 }
-
+ 
 async function saveAttendance() {
   document.getElementById('formError').style.display = 'none';
   const studentId = document.getElementById('fStudent').value;
   const classId   = document.getElementById('fClass').value;
   const date      = document.getElementById('fDate').value;
   const status    = document.getElementById('fStatus').value;
-
+ 
   if (!studentId) return showFormError('Select a student.');
   if (!classId)   return showFormError('Select a class.');
   if (!date)      return showFormError('Select a date.');
-
+ 
   const btn = document.getElementById('saveBtn');
   btn.textContent = 'Saving…'; btn.disabled = true;
   try {
@@ -173,14 +249,12 @@ async function saveAttendance() {
     btn.textContent = 'Save'; btn.disabled = false;
   }
 }
-
+ 
 function showFormError(msg) {
   const el = document.getElementById('formError');
   el.textContent = msg; el.style.display = 'block';
 }
-
-loadDropdowns();
-loadAttendance();
 </script>
 </body>
 </html>
+ 
