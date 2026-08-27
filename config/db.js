@@ -6,22 +6,20 @@ if (!cached) {
 }
 
 const connectDB = async () => {
-  if (cached.conn) {
-    return cached.conn; // reuse existing connection — don't reconnect
-  }
+  if (cached.conn) return cached.conn;
 
   if (!cached.promise) {
-    cached.promise = mongoose.connect(process.env.MONGODB_URI).then((mongooseInstance) => {
-      console.log(`MongoDB Connected: ${mongooseInstance.connection.host}`);
-      return mongooseInstance;
+    cached.promise = mongoose.connect(process.env.MONGODB_URI).then((m) => {
+      console.log(`MongoDB Connected: ${m.connection.host}`);
+      return m;
     });
   }
 
   try {
     cached.conn = await cached.promise;
   } catch (error) {
-    cached.promise = null; // allow retry on next invocation
-    throw error; // let the caller/errorHandler handle it — do NOT kill the process
+    cached.promise = null;
+    throw error; // never process.exit() inside a function invocation
   }
 
   return cached.conn;
